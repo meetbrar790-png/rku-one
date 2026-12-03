@@ -13,6 +13,7 @@ from profiles import setup_profiles, get_profile, save_profile
 from contacts import setup_contacts, list_contacts, save_contact, delete_contact
 from registration import get_connection
 from vip_public_catalogue import visible_featured_ids
+from vip_inventory_preview import inventory_preview
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -79,6 +80,20 @@ def vip_public_catalogue():
     except Exception:
         logging.exception("VIP catalogue issued-ID filter failed")
         raise HTTPException(status_code=503, detail="VIP catalogue temporarily unavailable")
+
+
+@app.get("/vip/inventory")
+def vip_inventory():
+    # Read-only preview; no claim of availability or purchase authorization.
+    try:
+        with get_connection() as conn:
+            conn.execute("SET TRANSACTION READ ONLY")
+            numbers = inventory_preview(conn)
+        return {"numbers": numbers, "availability_verified": False,
+                "sale_enabled": False, "reservation_enabled": False}
+    except Exception:
+        logging.exception("VIP inventory preview lookup failed")
+        raise HTTPException(status_code=503, detail="VIP inventory temporarily unavailable")
 
 
 @app.post("/register")
