@@ -8,11 +8,13 @@ from pwdlib import PasswordHash
 _hasher = PasswordHash.recommended()
 
 def validate_numeric_id(value):
-    """Reject reserved/invalid identifiers; IDs must already exist in users."""
+    """Reject malformed identifiers; IDs must already exist in users."""
     if isinstance(value, bool) or not isinstance(value, (str, int)):
         return None
+    if isinstance(value, int) and not 1 <= value <= 9223372036854775807:
+        return None
     raw = str(value)
-    if not raw.isascii() or not raw.isdecimal() or raw.startswith("0"):
+    if len(raw) > 19 or not raw.isascii() or not raw.isdecimal() or raw.startswith("0"):
         return None
     number = int(raw)
     return number if 1 <= number <= 9223372036854775807 else None
