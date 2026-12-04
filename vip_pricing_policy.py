@@ -24,7 +24,7 @@ def proposed_price_usd(rku_id: int):
     if rku_id in SPECIAL_PRICES_USD:
         return SPECIAL_PRICES_USD[rku_id]
     if tier == "vip_gold":
-        return 499
+        return 2999 if rku_id % 11 == 0 else 1499
     if tier == "vip_silver":
         return 199
     raise ValueError("Missing price for premium tier")

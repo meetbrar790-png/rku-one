@@ -28,8 +28,8 @@ class ExhaustiveVipPriceTests(unittest.TestCase):
         expected = {
             1: ("founder", None), 2: ("vvip", 9999),
             10: ("vvip", 5999), 11: ("company_reserved", None),
-            12: ("vip_gold", 499), 13: ("special_vvip", 4999),
-            14: ("vip_gold", 499), 99: ("vip_gold", 499),
+            12: ("vip_gold", 1499), 13: ("special_vvip", 4999),
+            14: ("vip_gold", 1499), 99: ("vip_gold", 2999),
             100: ("vip_gold", 1499), 101: ("vip_silver", 199),
             785: ("vip_silver", 199), 786: ("special_vvip", 4999),
             787: ("vip_silver", 199), 999: ("vip_silver", 199),
