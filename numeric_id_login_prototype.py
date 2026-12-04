@@ -4,6 +4,7 @@ No production API route, OTP delivery, database migration, or writes.
 Existing email login remains untouched.
 """
 from pwdlib import PasswordHash
+from pwdlib.exceptions import UnknownHashError
 
 _hasher = PasswordHash.recommended()
 
@@ -27,6 +28,11 @@ def verify_numeric_id_password(conn, numeric_id, password):
     row = conn.execute(
         "SELECT password_hash FROM users WHERE rku_id = %s", (number,)
     ).fetchone()
-    if row and _hasher.verify(password, row[0]):
-        return {"rku_id": number}
+    if row:
+        try:
+            if _hasher.verify(password, row[0]):
+                return {"rku_id": number}
+        except (UnknownHashError, ValueError):
+            # Invalid stored credentials must not authenticate or crash login.
+            return None
     return None
