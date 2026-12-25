@@ -26,6 +26,7 @@ class NumericLoginPrototypeTests(unittest.TestCase):
     def test_huge_input_is_rejected_before_database_query(self):
         conn = Mock()
         self.assertIsNone(verify_numeric_id_password(conn, "9" * 10000, "password"))
+        self.assertIsNone(verify_numeric_id_password(conn, 10 ** 5000, "password"))
         conn.execute.assert_not_called()
 
     def test_correct_password_is_read_only(self):
