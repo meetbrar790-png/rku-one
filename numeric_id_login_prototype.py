@@ -7,21 +7,32 @@ from pwdlib import PasswordHash
 from pwdlib.exceptions import UnknownHashError
 
 _hasher = PasswordHash.recommended()
+MAX_NUMERIC_ID = 999_999_999_999  # 12 digits; shorter approved VIP IDs remain valid.
+
 
 def validate_numeric_id(value):
-    """Reject malformed identifiers; IDs must already exist in users."""
+    """Accept canonical 1-12 digit IDs; IDs must already exist in users."""
     if isinstance(value, bool) or not isinstance(value, (str, int)):
         return None
-    if isinstance(value, int) and not 1 <= value <= 9223372036854775807:
-        return None
     raw = str(value)
-    if len(raw) > 19 or not raw.isascii() or not raw.isdecimal() or raw.startswith("0"):
+    if (
+        not raw
+        or len(raw) > 12
+        or not raw.isascii()
+        or not raw.isdecimal()
+        or raw.startswith("0")
+    ):
         return None
     number = int(raw)
-    return number if 1 <= number <= 9223372036854775807 else None
+    return number if 1 <= number <= MAX_NUMERIC_ID else None
+
 
 def verify_numeric_id_password(conn, numeric_id, password):
-    """Read-only check; NOT a public login endpoint. Caller must enforce\n    per-ID and per-IP rate limits, generic errors and secure token issuance.\n    """
+    """Read-only check; NOT a public login endpoint.
+
+    Caller must enforce per-ID and per-IP rate limits, generic errors and
+    secure token issuance.
+    """
     number = validate_numeric_id(numeric_id)
     if number is None or not isinstance(password, str) or len(password) > 256:
         return None
