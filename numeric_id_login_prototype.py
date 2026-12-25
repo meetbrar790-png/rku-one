@@ -14,6 +14,8 @@ def validate_numeric_id(value):
     """Accept canonical 1-12 digit IDs; IDs must already exist in users."""
     if isinstance(value, bool) or not isinstance(value, (str, int)):
         return None
+    if isinstance(value, int) and not 1 <= value <= MAX_NUMERIC_ID:
+        return None
     raw = str(value)
     if (
         not raw
