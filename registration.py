@@ -5,6 +5,7 @@ from vip_tier_policy import FREE_ID_START
 from vip_allocator_prototype import ALLOCATION_LOCK_KEY
 
 password_hash = PasswordHash.recommended()
+MAX_RKU_ID = 999_999_999_999
 
 def get_connection():
     database_url = os.environ["DATABASE_URL"]
@@ -65,6 +66,8 @@ def register_user(email, password):
                     "FROM generate_series(1, %s)",
                     (sequence_name, FREE_ID_START - candidate),
                 ).fetchone()[0]
+            if candidate > MAX_RKU_ID:
+                raise RuntimeError("RKU ID allocation limit reached")
             occupied = conn.execute(
                 "SELECT EXISTS(SELECT 1 FROM users WHERE rku_id=%s)",
                 (candidate,),
