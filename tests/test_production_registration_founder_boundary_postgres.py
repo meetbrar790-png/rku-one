@@ -1,4 +1,4 @@
-"""Regression: actual registration preserves founder and VIP range in disposable PostgreSQL.
+"""Regression: actual registration preserves founder and 12-digit ID limits in disposable PostgreSQL.
 
 Never connects to the production database.
 """
@@ -10,11 +10,12 @@ from unittest.mock import patch
 try:
     import psycopg
     from psycopg import sql
-    from registration import register_user
+    from registration import register_user, MAX_RKU_ID
 except ImportError:
     psycopg = None
     sql = None
     register_user = None
+    MAX_RKU_ID = 999_999_999_999
 
 from staging_db_preflight import assert_disposable_staging_url
 
@@ -22,7 +23,7 @@ from staging_db_preflight import assert_disposable_staging_url
 @unittest.skipUnless(os.getenv("RKU_VIP_TEST_DATABASE_URL") and psycopg,
                      "Disposable PostgreSQL test database unavailable")
 class ProductionRegistrationBoundaryTests(unittest.TestCase):
-    def test_existing_founder_unchanged_and_free_ids_start_at_1001(self):
+    def test_existing_founder_unchanged_free_ids_start_at_1001_and_12_digit_ceiling(self):
         url = os.environ["RKU_VIP_TEST_DATABASE_URL"]
         assert_disposable_staging_url(url)
         schema = "rku_boundary_" + uuid.uuid4().hex
@@ -49,14 +50,29 @@ class ProductionRegistrationBoundaryTests(unittest.TestCase):
                 second = register_user("second@example.com", "long-test-password-456")
             self.assertEqual(first["rku_id"], 1001)
             self.assertEqual(second["rku_id"], 1002)
+
+            with isolated_connection() as conn:
+                sequence_name = conn.execute(
+                    "SELECT pg_get_serial_sequence('users', 'rku_id')"
+                ).fetchone()[0]
+                conn.execute("SELECT setval(%s::regclass, %s, true)",
+                             (sequence_name, MAX_RKU_ID - 1))
+
+            with patch("registration.get_connection", side_effect=isolated_connection):
+                last = register_user("last@example.com", "long-test-password-789")
+                self.assertEqual(last["rku_id"], MAX_RKU_ID)
+                with self.assertRaisesRegex(RuntimeError, "allocation limit reached"):
+                    register_user("overflow@example.com", "long-test-password-000")
+
             with isolated_connection() as conn:
                 rows = conn.execute(
                     "SELECT rku_id, email, password_hash FROM users ORDER BY rku_id"
                 ).fetchall()
-            self.assertEqual([r[0] for r in rows], [1, 1001, 1002])
+            self.assertEqual([r[0] for r in rows], [1, 1001, 1002, MAX_RKU_ID])
             self.assertEqual(rows[0], (1, "founder@example.com", "existing-hash"))
             self.assertEqual(rows[1][1], "first@example.com")
             self.assertEqual(rows[2][1], "second@example.com")
+            self.assertEqual(rows[3][1], "last@example.com")
         finally:
             with psycopg.connect(url) as conn:
                 conn.execute(sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(
